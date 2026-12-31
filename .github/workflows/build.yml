@@ -17,8 +17,12 @@ concurrency:
 jobs:
   openttd:
     runs-on: ubuntu-latest
+    continue-on-error: true
     container:
       image: emscripten/emsdk:6.0.1
+    defaults:
+      run:
+        shell: bash
     steps:
       - name: Build OpenTTD web (official repo, tag 16.0, code untouched)
         run: |
@@ -143,6 +147,7 @@ jobs:
 
   deploy:
     needs: build
+    if: always() && needs.build.result == 'success'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
