@@ -21,14 +21,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/download-artifact@v4
-        continue-on-error: true
-        with:
-          name: openttd-web
-          path: site/openttd
-          run-id: 52939759706
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -51,6 +43,14 @@ jobs:
           cd /tmp/hextris
           tar -cf - --exclude=.git . | tar -xf - -C "$GITHUB_WORKSPACE/site/hextris"
           ls "$GITHUB_WORKSPACE/site/hextris" | head
+
+      - name: Copy 2048 (official repo, static files, code untouched)
+        run: |
+          set -euo pipefail
+          git clone --depth 1 https://github.com/gabrielecirulli/2048.git /tmp/g2048
+          mkdir -p "$GITHUB_WORKSPACE/site/2048"
+          cd /tmp/g2048
+          tar -cf - --exclude=.git . | tar -xf - -C "$GITHUB_WORKSPACE/site/2048"
 
       - name: Landing page
         run: |
@@ -95,13 +95,13 @@ jobs:
               <div class="meta">كتل بتلف حوالين سداسي وبتلزق. دوس يمين أو شمال تلف، واعمل سحب لتحت تنزّل الكتلة بسرعة.</div>
             </a>
 
-            <a class="card" href="./openttd/openttd.html">
-              <div class="name">OpenTTD <span class="tag">إدارة مواصلات</span></div>
-              <div class="meta">بناء شبكة نقل وقطارات. واجهته كبيرة شوية على الموبايل، بس بتشتغل باللمس.</div>
+            <a class="card" href="./2048/">
+              <div class="name">2048 <span class="tag">ألغاز</span></div>
+              <div class="meta">اسحب بإصبعك تجمع الأرقام المتشابهة وتوصل لـ 2048. لعبة خفيفة مصممة للموبايل من الأساس.</div>
             </a>
 
             <footer>
-              الألعاب: Unciv (MPL-2.0) — Hextris (GPL-3.0) — OpenTTD (GPL-2.0).<br>
+              الألعاب: Unciv (MPL-2.0) — Hextris (GPL-3.0) — 2048 (MIT).<br>
               الصفحة دي بس للروابط، والألعاب نفسها زي ما هي من المصدر.
             </footer>
           </main>
