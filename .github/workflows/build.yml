@@ -9,47 +9,14 @@ permissions:
   contents: read
   pages: write
   id-token: write
+  actions: read
 
 concurrency:
   group: pages
   cancel-in-progress: false
 
 jobs:
-  openttd:
-    runs-on: ubuntu-latest
-    continue-on-error: true
-    container:
-      image: emscripten/emsdk:6.0.1
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - name: Build OpenTTD web (official repo, tag 16.0, code untouched)
-        run: |
-          set -euo pipefail
-          apt-get update -qq && apt-get install -y -qq git ca-certificates > /dev/null
-          git clone --depth 1 --branch 16.0 https://github.com/OpenTTD/OpenTTD.git /tmp/openttd
-          cd /tmp/openttd
-          git config --global --add safe.directory /tmp/openttd
-          cp os/emscripten/ports/liblzma.py /emsdk/upstream/emscripten/tools/ports/contrib/
-          mkdir -p build-host && cd build-host
-          cmake .. -DOPTION_TOOLS_ONLY=ON
-          cmake --build . -j"$(nproc)" --target tools
-          cd /tmp/openttd && mkdir -p build && cd build
-          emcmake cmake .. -DHOST_BINARY_DIR=../build-host -DCMAKE_BUILD_TYPE=Release
-          cmake --build . -j"$(nproc)" --target openttd
-          mkdir -p /tmp/openttd-web
-          cp -a /tmp/openttd/build/openttd.html /tmp/openttd/build/openttd.js /tmp/openttd/build/openttd.wasm /tmp/openttd/build/openttd.data /tmp/openttd-web/ 2>/dev/null || cp -a /tmp/openttd/build/openttd.* /tmp/openttd-web/
-          ls -la /tmp/openttd-web
-      - uses: actions/upload-artifact@v4
-        with:
-          name: openttd-web
-          path: /tmp/openttd-web
-          if-no-files-found: error
-
   build:
-    needs: openttd
-    if: always()
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -59,6 +26,8 @@ jobs:
         with:
           name: openttd-web
           path: site/openttd
+          run-id: 52939759706
+          github-token: ${{ secrets.GITHUB_TOKEN }}
 
       - uses: actions/setup-java@v4
         with:
@@ -74,14 +43,14 @@ jobs:
           mkdir -p "$GITHUB_WORKSPACE/site/unciv"
           cp -a web/build/pages/game/. "$GITHUB_WORKSPACE/site/unciv/"
 
-      - name: Copy A Dark Room (official repo, static files, code untouched)
+      - name: Copy Hextris (official repo, static files, code untouched)
         run: |
           set -euo pipefail
-          git clone --depth 1 https://github.com/doublespeakgames/adarkroom.git /tmp/adr
-          mkdir -p "$GITHUB_WORKSPACE/site/adarkroom"
-          cd /tmp/adr
-          tar -cf - --exclude=.git --exclude=.github --exclude=doc --exclude=tools . | tar -xf - -C "$GITHUB_WORKSPACE/site/adarkroom"
-          du -sh "$GITHUB_WORKSPACE/site/adarkroom"
+          git clone --depth 1 --branch gh-pages https://github.com/Hextris/hextris.git /tmp/hextris
+          mkdir -p "$GITHUB_WORKSPACE/site/hextris"
+          cd /tmp/hextris
+          tar -cf - --exclude=.git . | tar -xf - -C "$GITHUB_WORKSPACE/site/hextris"
+          ls "$GITHUB_WORKSPACE/site/hextris" | head
 
       - name: Landing page
         run: |
@@ -121,9 +90,9 @@ jobs:
               <div class="meta">لعبة حضارات دور بأدوار، نسخة مفتوحة المصدر من Civ. مصممة للموبايل، اشتغل باللمس.</div>
             </a>
 
-            <a class="card" href="./adarkroom/">
-              <div class="name">A Dark Room <span class="tag">بقاء وإدارة</span></div>
-              <div class="meta">لعبة بقاء بالكلام والاختيارات، مبنية للموبايل من الأساس. بتكبر لوحدها كل ما تسيبها.</div>
+            <a class="card" href="./hextris/">
+              <div class="name">Hextris <span class="tag">سرعة وذكاء</span></div>
+              <div class="meta">كتل بتلف حوالين سداسي وبتلزق. دوس يمين أو شمال تلف، واعمل سحب لتحت تنزّل الكتلة بسرعة.</div>
             </a>
 
             <a class="card" href="./openttd/openttd.html">
@@ -132,7 +101,7 @@ jobs:
             </a>
 
             <footer>
-              الألعاب: Unciv (MPL-2.0) — A Dark Room (MPL-2.0) — OpenTTD (GPL-2.0).<br>
+              الألعاب: Unciv (MPL-2.0) — Hextris (GPL-3.0) — OpenTTD (GPL-2.0).<br>
               الصفحة دي بس للروابط، والألعاب نفسها زي ما هي من المصدر.
             </footer>
           </main>
