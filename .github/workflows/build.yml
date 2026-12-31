@@ -80,7 +80,7 @@ jobs:
           git clone --depth 1 https://github.com/doublespeakgames/adarkroom.git /tmp/adr
           mkdir -p "$GITHUB_WORKSPACE/site/adarkroom"
           cd /tmp/adr
-          cp -a index.html favicon.ico css img lang lib script audio "$GITHUB_WORKSPACE/site/adarkroom/"
+          tar -cf - --exclude=.git --exclude=.github --exclude=doc --exclude=tools . | tar -xf - -C "$GITHUB_WORKSPACE/site/adarkroom"
           du -sh "$GITHUB_WORKSPACE/site/adarkroom"
 
       - name: Landing page
@@ -126,7 +126,7 @@ jobs:
               <div class="meta">لعبة بقاء بالكلام والاختيارات، مبنية للموبايل من الأساس. بتكبر لوحدها كل ما تسيبها.</div>
             </a>
 
-            <a class="card" href="./openttd/">
+            <a class="card" href="./openttd/openttd.html">
               <div class="name">OpenTTD <span class="tag">إدارة مواصلات</span></div>
               <div class="meta">بناء شبكة نقل وقطارات. واجهته كبيرة شوية على الموبايل، بس بتشتغل باللمس.</div>
             </a>
