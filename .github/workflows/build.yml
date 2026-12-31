@@ -15,10 +15,46 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  openttd:
+    runs-on: ubuntu-latest
+    container:
+      image: emscripten/emsdk:6.0.1
+    steps:
+      - name: Build OpenTTD web (official repo, tag 16.0, code untouched)
+        run: |
+          set -euo pipefail
+          apt-get update -qq && apt-get install -y -qq git ca-certificates > /dev/null
+          git clone --depth 1 --branch 16.0 https://github.com/OpenTTD/OpenTTD.git /tmp/openttd
+          cd /tmp/openttd
+          git config --global --add safe.directory /tmp/openttd
+          cp os/emscripten/ports/liblzma.py /emsdk/upstream/emscripten/tools/ports/contrib/
+          mkdir -p build-host && cd build-host
+          cmake .. -DOPTION_TOOLS_ONLY=ON
+          cmake --build . -j"$(nproc)" --target tools
+          cd /tmp/openttd && mkdir -p build && cd build
+          emcmake cmake .. -DHOST_BINARY_DIR=../build-host -DCMAKE_BUILD_TYPE=Release
+          cmake --build . -j"$(nproc)" --target openttd
+          mkdir -p /tmp/openttd-web
+          cp -a /tmp/openttd/build/openttd.html /tmp/openttd/build/openttd.js /tmp/openttd/build/openttd.wasm /tmp/openttd/build/openttd.data /tmp/openttd-web/ 2>/dev/null || cp -a /tmp/openttd/build/openttd.* /tmp/openttd-web/
+          ls -la /tmp/openttd-web
+      - uses: actions/upload-artifact@v4
+        with:
+          name: openttd-web
+          path: /tmp/openttd-web
+          if-no-files-found: error
+
   build:
+    needs: openttd
+    if: always()
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: openttd-web
+          path: site/openttd
 
       - uses: actions/setup-java@v4
         with:
@@ -34,26 +70,14 @@ jobs:
           mkdir -p "$GITHUB_WORKSPACE/site/unciv"
           cp -a web/build/pages/game/. "$GITHUB_WORKSPACE/site/unciv/"
 
-      - name: Build Tanks of Freedom web (official repo, Godot 2.1.6, code untouched)
+      - name: Copy A Dark Room (official repo, static files, code untouched)
         run: |
           set -euo pipefail
-          TPL="$HOME/.godot/templates/2.1.6.stable"
-          mkdir -p "$TPL"
-          curl -sL -o /tmp/tpl.tpz https://github.com/godotengine/godot/releases/download/2.1.6-stable/Godot_v2.1.6-stable_export_templates.tpz
-          unzip -q -o /tmp/tpl.tpz -d /tmp/tpl
-          cp /tmp/tpl/templates/* "$TPL/"
-          curl -sL -o /tmp/gd.zip https://github.com/godotengine/godot/releases/download/2.1.6-stable/Godot_v2.1.6-stable_linux_server.64.zip
-          unzip -q -o /tmp/gd.zip -d /tmp/gd
-          chmod +x /tmp/gd/Godot_v2.1.6-stable_linux_server.64
-          git clone --depth 1 https://github.com/w84death/Tanks-of-Freedom.git /tmp/tof
-          cd /tmp/tof
-          mv engine.cfg engine_stored.cfg
-          cp buildConfig/engine_desktop.cfg engine.cfg
-          cp buildConfig/export_desktop.cfg export.cfg
-          python3 -c "import sys; p='/tmp/tof/export.cfg'; s=open(p).read(); s=s.replace('filter_exclude=\"\"','filter_exclude=\"\"' + chr(10) + 'filter_exclude_dir=\"\"'); s=s.replace('custom_package/release=\"\"','custom_package/release=\"%s/javascript_release.zip\"' % sys.argv[1]); open(p,'w').write(s)" "$TPL"
-          mkdir -p "$GITHUB_WORKSPACE/site/tof"
-          /tmp/gd/Godot_v2.1.6-stable_linux_server.64 -path /tmp/tof -export "HTML5" "$GITHUB_WORKSPACE/site/tof/index.html"
-          ls -la "$GITHUB_WORKSPACE/site/tof"
+          git clone --depth 1 https://github.com/doublespeakgames/adarkroom.git /tmp/adr
+          mkdir -p "$GITHUB_WORKSPACE/site/adarkroom"
+          cd /tmp/adr
+          cp -a index.html favicon.ico css img lang lib script audio "$GITHUB_WORKSPACE/site/adarkroom/"
+          du -sh "$GITHUB_WORKSPACE/site/adarkroom"
 
       - name: Landing page
         run: |
@@ -93,9 +117,9 @@ jobs:
               <div class="meta">لعبة حضارات دور بأدوار، نسخة مفتوحة المصدر من Civ. مصممة للموبايل، اشتغل باللمس.</div>
             </a>
 
-            <a class="card" href="./tof/">
-              <div class="name">Tanks of Freedom <span class="tag">حرب تكتيكية</span></div>
-              <div class="meta">حرب دور بأدوار بإيزومترك بيكسل آرت. الأحسن تلفّ الموبايل أفقي.</div>
+            <a class="card" href="./adarkroom/">
+              <div class="name">A Dark Room <span class="tag">بقاء وإدارة</span></div>
+              <div class="meta">لعبة بقاء بالكلام والاختيارات، مبنية للموبايل من الأساس. بتكبر لوحدها كل ما تسيبها.</div>
             </a>
 
             <a class="card" href="./openttd/">
@@ -104,7 +128,7 @@ jobs:
             </a>
 
             <footer>
-              الألعاب: Unciv (MPL-2.0) — Tanks of Freedom (MIT) — OpenTTD (GPL-2.0).<br>
+              الألعاب: Unciv (MPL-2.0) — A Dark Room (MPL-2.0) — OpenTTD (GPL-2.0).<br>
               الصفحة دي بس للروابط، والألعاب نفسها زي ما هي من المصدر.
             </footer>
           </main>
@@ -113,8 +137,6 @@ jobs:
           LANDINGPAGE
 
       - uses: actions/configure-pages@v5
-        with:
-          enablement: true
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
